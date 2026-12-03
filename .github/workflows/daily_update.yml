@@ -1,0 +1,49 @@
+name: Daily HK GGT Screener Update (16:30 HKT)
+
+on:
+  schedule:
+    # 週一至週五 UTC 08:30 = 香港時間 (HKT) 16:30
+    - cron: '30 8 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force_run:
+        description: '忽略港股假期檢查強制執行 (true/false)'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch HK GGT & Compute Screener JSON
+        env:
+          FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
+        run: python scripts/build_hk_ggt_data.py
+
+      - name: Commit and push updated JSON
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add data/hk_ggt_data.json data/ggt_universe_cache.json
+          if git diff --staged --quiet; then
+            echo "數據無變動，跳過提交。"
+          else
+            TZ='Asia/Hong_Kong' DATE_STR=$(date +'%Y-%m-%d %H:%M HKT')
+            git commit -m "chore: update HK GGT screener data ($DATE_STR)"
+            git push
+          fi
