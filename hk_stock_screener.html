@@ -1,0 +1,24 @@
+async function initDashboardWithLiveGGT() {
+  try {
+    const res = await fetch(`./data/hk_ggt_data.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const liveData = await res.json();
+
+    // 1. 更新頂部港股通範圍與 16:30 HKT 更新時間徽章
+    const statusEl = document.getElementById('last-updated-badge');
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span>
+        港股通 ${liveData.meta.universe_count} 隻 · 更新：${liveData.meta.updated_at_hkt}
+      `;
+    }
+
+    // 2. 將真實 500+ 隻港股通標的注入選股器、寬度表與 RRG 圖表
+    window.HK_LIVE_DATA = liveData;
+    renderDashboardFromLiveData(liveData);
+  } catch (err) {
+    console.warn('未偵測到遠端 hk_ggt_data.json，維持內置示範模式：', err.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initDashboardWithLiveGGT);
